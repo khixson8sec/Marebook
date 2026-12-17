@@ -1,5 +1,18 @@
 # Changelog
 
+## v19 · Stripe billing
+- **Checkout.** Upgrade/Switch on Membership opens Stripe Checkout for the plan, monthly or yearly (yearly = two months free). Veterinary and stallion listings bill per person; barn plans bill per barn and only its owner can change them.
+- **Manage billing** opens Stripe's portal: change card, switch plans, cancel, download invoices.
+- **The plan is what Stripe says.** A webhook writes every subscription change into `subscriptions` in Supabase; the app reads from there. Adding a mare past the plan's horse limit sends you to Membership. The Vet portal needs a live Veterinary plan.
+- Off until switched on: `billing: false` in `config.js` keeps today's behaviour (every plan free). Setup steps in README → Billing.
+
+## v18 · Veterinarians join on their own plan
+- **Vet sign-up.** Join now offers **Veterinarian** beside Mare owner and Stallion owner: name, clinic, town, licence number. A vet account lands in the Vet portal after confirming its email.
+- **Veterinary plan**: $89.99 a month or $899 a year, unlimited barns and mares. Shown on the pricing page and on the vet's Membership page. Billing starts at launch.
+- **Add a barn from the Vet portal.** The vet enters a barn's code and the request goes to that barn's owner, who approves it on the Team page; the barn's mares then appear in rounds. Barns waiting on approval are listed with a Cancel button.
+- A vet's own clinic (created on sign-up so the account has a home) is hidden from rounds while it holds no mares.
+- Members & inquiries shows veterinarians as their own type and counts them.
+
 ## v17 · New brand: the Marebook wordmark, navy and teal
 - **Logo.** The horizontal Marebook wordmark (mare and foal, with the three-cell embryo in the second O) is now the logo everywhere: header, footer, log-in, install card, browser tab, home-screen icon and link previews. It is drawn as vector artwork, so it stays sharp at any size, and it turns white on dark backgrounds. Logo files for other uses are in `icons/` (`marebook-logo.svg`, `marebook-logo-white.svg`).
 - **Colours.** The whole app moved from black, teal and gold to the logo's navy and teal: buttons, rings, the foaling wheel, calendar, chips and the frosted-glass, light and dark themes.
