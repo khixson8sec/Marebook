@@ -1,5 +1,9 @@
 # Changelog
 
+## v17.2 — 2026-12-20
+
+- Fix: password-reset and sign-in links now work from any device or mail app (auth switched from PKCE to implicit flow). Expired links show a clear message instead of a blank login.
+
 ## v17 · New brand: the Marebook wordmark, navy and teal
 - **Logo.** The horizontal Marebook wordmark (mare and foal, with the three-cell embryo in the second O) is now the logo everywhere: header, footer, log-in, install card, browser tab, home-screen icon and link previews. It is drawn as vector artwork, so it stays sharp at any size, and it turns white on dark backgrounds. Logo files for other uses are in `icons/` (`marebook-logo.svg`, `marebook-logo-white.svg`).
 - **Colours.** The whole app moved from black, teal and gold to the logo's navy and teal: buttons, rings, the foaling wheel, calendar, chips and the frosted-glass, light and dark themes.

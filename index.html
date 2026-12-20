@@ -1120,7 +1120,7 @@ const S = { mares:{}, tasks:{}, studs:{}, orders:{}, expenses:{}, recurring:{}, 
 const COLLS = ["mares","tasks","studs","orders","expenses","recurring","settings","foals","members"];
 let db = null, user = null, assets = null, downloads = null, me = {id:null}, local = false, ready = false, canWrite = true;
 let profiles = {};
-const ui = { view: (location.hash||"").slice(1) || "today", mare:null, barnFilter:"all", barnQ:"", calMonth:TODAY.slice(0,7), calDay:TODAY, studSeg:"browse", studQ:"", studBreed:"", costPeriod:"ytd", costMare:"", costQ:"", costMore:false, barnSeg:"mares", foal:null, foalFilter:"all", stud:null, calMode:"month", calFilter:"all", todoDay:TODAY, studDisc:"", studShip:"", dashMonth:TODAY.slice(0,7), foalMonth:TODAY.slice(0,7), joinType:"mare", contactTopic:"", contactSent:null, authed:false };
+const ui = { view: (h => /=/.test(h) ? "today" : h)((location.hash||"").slice(1)) || "today", mare:null, barnFilter:"all", barnQ:"", calMonth:TODAY.slice(0,7), calDay:TODAY, studSeg:"browse", studQ:"", studBreed:"", costPeriod:"ytd", costMare:"", costQ:"", costMore:false, barnSeg:"mares", foal:null, foalFilter:"all", stud:null, calMode:"month", calFilter:"all", todoDay:TODAY, studDisc:"", studShip:"", dashMonth:TODAY.slice(0,7), foalMonth:TODAY.slice(0,7), joinType:"mare", contactTopic:"", contactSent:null, authed:false };
 if (!["today","barn","calendar","costs","studs","team","todo","account","plans","landing","integrations","about","contact","mare-owners","stallion-owners","join","members","vet","audit","terms","privacy"].includes(ui.view)) ui.view = "today";
 
 const arr = c => Object.entries(S[c]).map(([id,v]) => ({id, ...v}));
@@ -4919,14 +4919,19 @@ render();
     const w = await user.can("data.write"); if (w === false) canWrite = false;
   }
   if (!c && CLOUD_ON){
-    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{storage:authStore, persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:"pkce"}});
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{storage:authStore, persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:"implicit"}});
     CLOUD_MEDIA = "private";
     local = false; downloads = null;
-    const fromLink = /[?&]code=/.test(location.search);
+    const hashQ = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+    const fromLink = /[?&]code=/.test(location.search) || hashQ.has("access_token") || hashQ.has("error");
+    const recovery = hashQ.get("type") === "recovery";
+    const linkErr = hashQ.get("error_description") || hashQ.get("error");
     if (!location.hash && !fromLink) ui.view = "landing";
     sb.auth.onAuthStateChange((evt) => { if (evt === "PASSWORD_RECOVERY") setTimeout(newPasswordSheet, 300); });
     let session = null; try { session = (await sb.auth.getSession()).data.session; } catch(_){}
-    if (fromLink){ try { history.replaceState(null, "", location.pathname + (location.hash || "#today")); } catch(_){} if (session) ui.view = "today"; }
+    if (fromLink){ try { history.replaceState(null, "", location.pathname + "#today"); } catch(_){} ui.view = session ? "today" : "landing"; }
+    if (linkErr){ setTimeout(() => toast(/expired|invalid/i.test(linkErr) ? "That link has expired. Request a new one from Log in." : String(linkErr).replace(/\+/g, " ")), 600); }
+    if (session && recovery) setTimeout(newPasswordSheet, 900);
     if (session){ try { await enterCloud(session.user); } catch(e){ ready = true; render(); toast("Couldn't reach Marebook. Check your connection."); } }
     else { await loadListingsAnon(); ready = true; render(); }
     return;
