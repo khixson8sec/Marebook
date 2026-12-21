@@ -3492,7 +3492,7 @@ function viewAccount(){
   </div>
   ${installCard()}
   ${canWrite ? `<section class="sec"><details class="fold"><summary><span class="fold-t"><b>Setup & sample data</b><small>Reminder prices, foaling season, sample barn</small></span></summary><div class="row-btns"><button class="btn sm" data-cact="prices">Prices for reminders</button><button class="btn sm" data-act="season-set">Foaling season</button>${arr("mares").some(m=>m.sample) ? `<button class="btn danger sm" data-act="clear-sample">Remove sample data</button>` : `<button class="btn sm" data-act="load-sample">Load a sample barn</button>`}${local ? `<button class="btn sm" data-act="reset-demo">Reset demo</button>` : ""}${cloud ? `<label class="btn sm">Bring in a backup file<input type="file" accept="application/json,.json" data-backup-up hidden></label>` : ""}</div></details></section>` : ""}
-  <section class="sec"><div class="row-btns"><button class="btn sm" data-act="logout">Log out</button></div><p class="hint">Reminder schedules are standard defaults. Confirm every protocol with your veterinarian.<br>© ${TODAY.slice(0,4)} ${esc(LEGAL)}, d/b/a Marebook · Weatherford, Texas</p></section>`;
+  <section class="sec"><div class="row-btns">${cloud ? `<button class="btn sm" data-act="changepw">Change password</button>` : ""}<button class="btn sm" data-act="logout">Log out</button></div><p class="hint">Reminder schedules are standard defaults. Confirm every protocol with your veterinarian.<br>© ${TODAY.slice(0,4)} ${esc(LEGAL)}, d/b/a Marebook · Weatherford, Texas</p></section>`;
 }
 // ---------- v5 events ----------
 document.addEventListener("click", async ev => {
@@ -4258,6 +4258,7 @@ document.addEventListener("click", async ev => {
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act;
   if (a === "install-dismiss"){ try { localStorage.setItem("marebook-install-dismissed","1"); } catch(_){} render(); return; }
+  if (a === "changepw"){ changePasswordSheet(); return; }
   if (a === "logout"){ ui.authed = false; if (cloud){ try { await sb.auth.signOut(); } catch(_){} await leaveCloud(); } nav("landing"); toast("Logged out"); }
   else if (a === "portal-setup") toast("Stripe payouts connect at launch. Requests keep arriving under Orders until then.");
   else if (a === "contact-again"){ ui.contactSent = null; render(); }
@@ -4543,6 +4544,25 @@ function codeForm(email, type, onVerified, resend){
       await onVerified(data.session.user); });
     root.querySelector("[data-otp-resend]").addEventListener("click", async () => { const {error} = await resend(); toast(error ? error.message : "New code sent. Check your email."); });
   }];
+}
+function changePasswordSheet(){
+  sheet(`<div class="auth"><h2>Change your password</h2><form class="form" id="cpF">
+    <div class="field"><label for="cp-cur">Current password</label><input id="cp-cur" name="cur" type="password" required autocomplete="current-password"></div>
+    <div class="field"><label for="cp-new">New password</label><input id="cp-new" name="pw" type="password" minlength="8" required autocomplete="new-password"><div class="hint">8 or more characters.</div></div>
+    <div class="field"><label for="cp-new2">New password again</label><input id="cp-new2" name="pw2" type="password" minlength="8" required autocomplete="new-password"></div>
+    <button class="btn primary block" type="submit">Save password</button><p class="hint" id="cpMsg" role="alert" style="margin:0;color:var(--warn)"></p></form></div>`, root => {
+    const f = root.querySelector("#cpF"), msg = root.querySelector("#cpMsg");
+    f.addEventListener("submit", async ev => { ev.preventDefault();
+      const cur = f.querySelector('[name="cur"]').value, pw = f.querySelector('[name="pw"]').value, pw2 = f.querySelector('[name="pw2"]').value;
+      if (pw !== pw2){ msg.textContent = "The new passwords don't match."; return; }
+      const btn = f.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = "Saving…";
+      const chk = await sb.auth.signInWithPassword({email: me.email, password: cur});
+      if (chk.error){ btn.disabled = false; btn.textContent = "Save password"; msg.textContent = "That current password isn't right."; return; }
+      const {error} = await sb.auth.updateUser({password: pw});
+      f.querySelectorAll('input[type="password"]').forEach(i => i.value = "");
+      if (error){ btn.disabled = false; btn.textContent = "Save password"; msg.textContent = error.message; return; }
+      close(); toast("Password changed"); });
+  }, "modal");
 }
 function newPasswordSheet(after){
   sheet(`<div class="auth"><h2>Choose a new password</h2><form class="form" id="npF"><div class="field"><label for="np-pw">New password</label><input id="np-pw" name="pw" type="password" minlength="8" required autocomplete="new-password"><div class="hint">8 or more characters.</div></div><button class="btn primary block" type="submit">Save password</button><p class="hint" id="npMsg"></p></form></div>`, root => {
