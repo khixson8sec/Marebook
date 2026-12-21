@@ -3492,7 +3492,7 @@ function viewAccount(){
   </div>
   ${installCard()}
   ${canWrite ? `<section class="sec"><details class="fold"><summary><span class="fold-t"><b>Setup & sample data</b><small>Reminder prices, foaling season, sample barn</small></span></summary><div class="row-btns"><button class="btn sm" data-cact="prices">Prices for reminders</button><button class="btn sm" data-act="season-set">Foaling season</button>${arr("mares").some(m=>m.sample) ? `<button class="btn danger sm" data-act="clear-sample">Remove sample data</button>` : `<button class="btn sm" data-act="load-sample">Load a sample barn</button>`}${local ? `<button class="btn sm" data-act="reset-demo">Reset demo</button>` : ""}${cloud ? `<label class="btn sm">Bring in a backup file<input type="file" accept="application/json,.json" data-backup-up hidden></label>` : ""}</div></details></section>` : ""}
-  <section class="sec"><div class="row-btns"><button class="btn sm" data-act="logout">Log out</button></div><p class="hint">Reminder schedules are standard defaults. Confirm every protocol with your veterinarian.<br>© ${TODAY.slice(0,4)} ${esc(LEGAL)}, d/b/a Marebook · Weatherford, Texas</p></section>`;
+  <section class="sec"><div class="row-btns">${cloud ? `<button class="btn sm" data-act="changepw">Change password</button>` : ""}<button class="btn sm" data-act="logout">Log out</button></div><p class="hint">Reminder schedules are standard defaults. Confirm every protocol with your veterinarian.<br>© ${TODAY.slice(0,4)} ${esc(LEGAL)}, d/b/a Marebook · Weatherford, Texas</p></section>`;
 }
 // ---------- v5 events ----------
 document.addEventListener("click", async ev => {
@@ -4159,7 +4159,7 @@ function viewPrivacy(){
   ], ["terms", "Terms of service"]);
 }
 function viewJoin(){
-  if (ui.joinSent) return `<div class="pub"><section class="card thanks" style="margin-top:28px;display:grid;gap:10px"><div class="eyebrow">One more step</div><h1 style="font-size:40px">Check your email.</h1><p class="muted" style="margin:0;max-width:50ch">We sent a confirmation link to <b>${esc(ui.joinSent)}</b>. Tap it on this device and your barn opens.</p><div class="row-btns"><button class="btn" data-auth="login">I've confirmed, log in</button></div></section></div>`;
+  if (ui.joinSent) return `<div class="pub"><section class="card thanks" style="margin-top:28px;display:grid;gap:10px"><div class="eyebrow">One more step</div><h1 style="font-size:40px">Check your email.</h1><p class="muted" style="margin:0;max-width:50ch">We sent a 6-digit code to <b>${esc(ui.joinSent)}</b>. Enter it below, or tap the link in the email.</p><div class="row-btns"><button class="btn primary" data-auth="code">Enter the code</button><button class="btn" data-auth="login">I've confirmed, log in</button></div></section></div>`;
   const t = ui.joinType === "stallion" ? "stallion" : "mare";
   const fl = (id, label, input) => `<div class="field"><label for="${id}">${label}</label>${input}</div>`;
   const fields = t === "stallion"
@@ -4182,8 +4182,14 @@ function viewJoin(){
         <button class="btn primary block" type="submit">${t === "stallion" ? "Create station account" : "Start membership"}</button>
         <p class="hint">${CLOUD_ON ? "Your barn is private to you and the people you invite. Billing starts at launch; until then no card is needed." : "Preview: this sets up your barn profile here and your password isn't saved. Secure sign-in and billing arrive with launch."}</p></form></div></section></div>`;
 }
-function authSheet(mode){
+function confirmCodeSheet(email){
+  const resend = () => sb.auth.resend({type:"signup", email, options:{emailRedirectTo: location.origin + location.pathname}});
+  const [html, init] = codeForm(email, "signup", async user => { close(); ui.joinSent = null; try { await enterCloud(user); nav(((user.user_metadata || {}).type === "stallion") ? "stallions" : "today"); toast("Welcome to Marebook"); } catch(e){ toast("Couldn't open your barn: " + (e.message || "try again")); } }, resend);
+  sheet(`<div class="auth">${html}</div>`, init, "modal");
+}
+function authSheet(mode, email){
   let rem = ""; try { rem = localStorage.getItem("marebook-remember") || ""; } catch(_){}
+  if (mode === "code"){ confirmCodeSheet(email || ui.joinSent || rem); return; }
   if (mode === "forgot"){
     sheet(`<div class="auth"><h2>Reset your password</h2><p class="muted" style="margin:0">We'll send a reset link by email or a 6-digit PIN by text.</p>
       <form class="form" id="fpF"><div class="seg" style="margin:0" ${CLOUD_ON?"hidden":""}><button type="button" data-fpm="email" aria-pressed="true">Email link</button><button type="button" data-fpm="sms" aria-pressed="false">Text a PIN</button></div>
@@ -4192,7 +4198,9 @@ function authSheet(mode){
       const f = root.querySelector("#fpF"), to = root.querySelector("#fp-to");
       root.querySelectorAll("[data-fpm]").forEach(b => b.addEventListener("click", () => { const sms = b.dataset.fpm === "sms"; root.querySelectorAll("[data-fpm]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); to.type = sms ? "tel" : "email"; to.autocomplete = sms ? "tel" : "email"; to.value = ""; root.querySelector("#fpL").textContent = sms ? "Mobile number" : "Email"; to.focus(); }));
       f.addEventListener("submit", async ev => { ev.preventDefault(); const sms = to.type === "tel";
-        if (CLOUD_ON){ const {error} = await sb.auth.resetPasswordForEmail(to.value.trim(), {redirectTo: location.origin + location.pathname}); if (error){ toast(error.message); return; } }
+        if (CLOUD_ON){ const email = to.value.trim(); const send = () => sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname}); const {error} = await send(); if (error){ toast(error.message); return; }
+          const [html, init] = codeForm(email, "recovery", async user => { close(); newPasswordSheet(async () => { try { await enterCloud(user); nav("today"); } catch(e){ toast("Couldn't open your barn: " + (e.message || "try again")); } }); }, send);
+          root.querySelector(".auth").innerHTML = html; init(root); return; }
         root.querySelector(".auth").innerHTML = `<h2>${sms ? "Check your phone" : "Check your email"}</h2><p class="muted" style="margin:0">${sms ? "Enter the 6-digit PIN we texted to reset your password." : "Follow the link we emailed to choose a new password."}</p>${CLOUD_ON ? "" : `<p class="hint">Preview: reset messages start sending at launch.</p>`}<button class="btn primary block" data-auth="login">Back to log in</button>`; });
     }, "modal");
     return;
@@ -4235,7 +4243,7 @@ document.addEventListener("click", async ev => {
   const el = ev.target.closest("[data-auth],[data-pubmenu],[data-mcal],[data-vdel],[data-jt],[data-shipf],[data-clearf]"); if (!el) return;
   const d = el.dataset;
   if (d.jt && !d.nav){ ui.joinType = d.jt; render(); return; }
-  if (d.auth){ close(); authSheet(d.auth); return; }
+  if (d.auth){ close(); authSheet(d.auth, d.email); return; }
   if ("pubmenu" in d){ pubMenu(); return; }
   if (d.mcal){ const [k, n] = d.mcal.split(":"); if (+n === 0) ui[k] = TODAY.slice(0,7); else { const [y, m] = (ui[k] || TODAY.slice(0,7)).split("-").map(Number); ui[k] = iso(new Date(y, m-1 + +n, 1)).slice(0,7); } render(); return; }
   if ("shipf" in d){ ui.studShip = d.shipf; render(); return; }
@@ -4250,6 +4258,7 @@ document.addEventListener("click", async ev => {
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act;
   if (a === "install-dismiss"){ try { localStorage.setItem("marebook-install-dismissed","1"); } catch(_){} render(); return; }
+  if (a === "changepw"){ changePasswordSheet(); return; }
   if (a === "logout"){ ui.authed = false; if (cloud){ try { await sb.auth.signOut(); } catch(_){} await leaveCloud(); } nav("landing"); toast("Logged out"); }
   else if (a === "portal-setup") toast("Stripe payouts connect at launch. Requests keep arriving under Orders until then.");
   else if (a === "contact-again"){ ui.contactSent = null; render(); }
@@ -4519,11 +4528,47 @@ async function loadListingsAnon(){ barnId = null; await loadListings(); }
 function authGate(){
   return `<div class="pub"><section class="hero-x lite" style="justify-items:center;text-align:center"><span class="ring-deco" aria-hidden="true"></span>${logoSvg()}<h1 style="max-width:16ch">Log in to open your barn.</h1><p>Your mares, foals, stallions and calendar are waiting, shared with your team.</p><div class="row-btns" style="justify-content:center"><button class="btn teal" data-auth="login">Log in</button><button class="btn on-dark" data-nav="join">Create an account</button></div></section>${previewNote()}</div>`;
 }
-function newPasswordSheet(){
+// 6-digit code entry (works even when a mail scanner has already "opened" the link)
+function codeForm(email, type, onVerified, resend){
+  const kind = type === "recovery" ? "reset your password" : "confirm your email";
+  return [`<h2>Check your email</h2><p class="muted" style="margin:0">We sent a 6-digit code to <b>${esc(email)}</b>. Enter it here to ${kind}. You can also tap the link in the email.</p>
+    <form class="form" id="otpF"><div class="field"><label for="otp-code">6-digit code</label><input id="otp-code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="123456"></div>
+      <button class="btn primary block" type="submit">Continue</button><p class="hint" id="otpMsg" role="alert" style="margin:0;color:var(--warn)"></p>
+      <button class="btn link" type="button" data-otp-resend>Send a new code</button><button class="btn link" type="button" data-auth="login">Back to log in</button></form>`,
+  root => {
+    const f = root.querySelector("#otpF"), msg = root.querySelector("#otpMsg"), inp = root.querySelector("#otp-code"); if (inp) setTimeout(() => inp.focus(), 50);
+    f.addEventListener("submit", async ev => { ev.preventDefault(); const code = (val(f, "code") || "").replace(/\D/g, ""); if (code.length !== 6){ msg.textContent = "Enter the 6 digits from the email."; return; }
+      const btn = f.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = "Checking…";
+      const {data, error} = await sb.auth.verifyOtp({email, token:code, type});
+      if (error || !data || !data.session){ btn.disabled = false; btn.textContent = "Continue"; msg.textContent = "That code didn't match or has expired. Check the newest email, or send a new code."; return; }
+      await onVerified(data.session.user); });
+    root.querySelector("[data-otp-resend]").addEventListener("click", async () => { const {error} = await resend(); toast(error ? error.message : "New code sent. Check your email."); });
+  }];
+}
+function changePasswordSheet(){
+  sheet(`<div class="auth"><h2>Change your password</h2><form class="form" id="cpF">
+    <div class="field"><label for="cp-cur">Current password</label><input id="cp-cur" name="cur" type="password" required autocomplete="current-password"></div>
+    <div class="field"><label for="cp-new">New password</label><input id="cp-new" name="pw" type="password" minlength="8" required autocomplete="new-password"><div class="hint">8 or more characters.</div></div>
+    <div class="field"><label for="cp-new2">New password again</label><input id="cp-new2" name="pw2" type="password" minlength="8" required autocomplete="new-password"></div>
+    <button class="btn primary block" type="submit">Save password</button><p class="hint" id="cpMsg" role="alert" style="margin:0;color:var(--warn)"></p></form></div>`, root => {
+    const f = root.querySelector("#cpF"), msg = root.querySelector("#cpMsg");
+    f.addEventListener("submit", async ev => { ev.preventDefault();
+      const cur = f.querySelector('[name="cur"]').value, pw = f.querySelector('[name="pw"]').value, pw2 = f.querySelector('[name="pw2"]').value;
+      if (pw !== pw2){ msg.textContent = "The new passwords don't match."; return; }
+      const btn = f.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = "Saving…";
+      const chk = await sb.auth.signInWithPassword({email: me.email, password: cur});
+      if (chk.error){ btn.disabled = false; btn.textContent = "Save password"; msg.textContent = "That current password isn't right."; return; }
+      const {error} = await sb.auth.updateUser({password: pw});
+      f.querySelectorAll('input[type="password"]').forEach(i => i.value = "");
+      if (error){ btn.disabled = false; btn.textContent = "Save password"; msg.textContent = error.message; return; }
+      close(); toast("Password changed"); });
+  }, "modal");
+}
+function newPasswordSheet(after){
   sheet(`<div class="auth"><h2>Choose a new password</h2><form class="form" id="npF"><div class="field"><label for="np-pw">New password</label><input id="np-pw" name="pw" type="password" minlength="8" required autocomplete="new-password"><div class="hint">8 or more characters.</div></div><button class="btn primary block" type="submit">Save password</button><p class="hint" id="npMsg"></p></form></div>`, root => {
     root.querySelector("#npF").addEventListener("submit", async ev => { ev.preventDefault(); const f = ev.target, pw = val(f, "pw");
       const {error} = await sb.auth.updateUser({password:pw}); f.querySelector('[name="pw"]').value = "";
-      if (error){ root.querySelector("#npMsg").textContent = error.message; return; } close(); toast("Password updated"); });
+      if (error){ root.querySelector("#npMsg").textContent = error.message; return; } close(); toast("Password updated"); if (after) await after(); });
   }, "modal");
 }
 // Cloud versions of log in, join, reset, contact, members
@@ -4533,7 +4578,7 @@ async function cloudLogin(f, root){
   const btn = f.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = "Logging in…";
   const {data, error} = await sb.auth.signInWithPassword({email, password:pw});
   f.querySelector('[name="pw"]').value = "";
-  if (error){ btn.disabled = false; btn.textContent = "Log in"; const m = root.querySelector("#authMsg"); m.textContent = /confirm/i.test(error.message) ? "Confirm your email first: check your inbox for the link." : "That email and password don't match."; return; }
+  if (error){ btn.disabled = false; btn.textContent = "Log in"; const m = root.querySelector("#authMsg"); if (/confirm/i.test(error.message)){ m.innerHTML = `Confirm your email first. <button type="button" class="btn link" data-auth="code" data-email="${esc(email)}">Enter the code from the email</button>`; } else m.textContent = "That email and password don't match."; return; }
   close(); try { await enterCloud(data.user); nav("today"); toast("Welcome back"); } catch(e){ toast("Couldn't open your barn: " + (e.message || "try again")); }
 }
 async function cloudJoin(f, rec, pw){
