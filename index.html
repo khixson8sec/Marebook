@@ -1000,6 +1000,52 @@ h2,.sec-h h2{font-size:20px}
 .find-hit span{display:grid;gap:2px}.find-hit small{color:var(--muted)}.find-hit i{font-style:normal;color:var(--muted);font-size:20px}
 .ad .btn.gold{background:transparent;border-color:#19e3cf;color:#19e3cf}
 .ad .btn.gold:hover{background:#19e3cf;color:#03142f}
+
+/* ---------- v18.1 mobile pass: touch sizes, no zoom-on-focus, sheets that respect the keyboard ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,label,summary,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.sec-h{flex-wrap:wrap;row-gap:6px}
+.features>*,.feature>*{min-width:0}
+.feature .pill{white-space:normal}
+.feature pre,.feature textarea{max-width:100%}
+.sheet{max-height:min(88dvh,calc(var(--vvh,100dvh) - 12px));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (max-width:759.98px){.sheet{bottom:var(--kb,0px)}}
+body:has(#layer .sheet){overflow:hidden}
+.tab{font-size:11px}
+.field input[type="checkbox"],.field input[type="radio"],.mare-pick input,.checks input,.chkl input{width:20px;height:20px;min-height:0;flex:0 0 auto;padding:0;margin:0;accent-color:var(--accent)}
+.mare-pick label{min-width:0;overflow-wrap:anywhere}
+@media (pointer:coarse){
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea{font-size:16px!important}
+  .btn,.btn.sm{min-height:44px}
+  .btn.sm{padding:8px 12px;font-size:14px}
+  label.btn{display:inline-flex;align-items:center;justify-content:center}
+  .btn.link{min-height:44px}
+  .seg button,.yn button,.kindseg button{min-height:44px}
+  .fchip{min-height:44px;padding:8px 14px}
+  .icon-btn,.icon-btn.sm{width:44px;height:44px}
+  .datein{min-height:44px;padding:8px 10px}
+  .brand{min-height:44px}
+  .mc{min-height:44px}
+  .chkl{min-height:44px}
+  .stat{min-height:44px;align-items:center}
+  summary{padding-block:12px!important}
+  .crumbs button{position:relative}
+  .crumbs button::before{content:"";position:absolute;inset:-13px -6px}
+  .chk::after{inset:-10px}
+  .field input:not([type="checkbox"]):not([type="radio"]),.field select,.search,select{min-height:44px}
+  input[type="range"]{min-height:44px}
+  .btn.sm{min-width:44px}
+  .icon-btn{flex-shrink:0}
+  .day{min-height:44px}
+  .cdays button{min-height:44px;min-width:44px}
+  .people-pick button{min-height:44px}
+  .checks label,.mare-pick label{min-height:44px}
+  .cb-dot::before{content:"";position:absolute;inset:-13px -8px}
+  .foot-col button,.foot-col a{min-height:44px;display:flex;align-items:center}
+  .feat,.ad-k{font-size:11px}
+}
+@media (max-width:359.98px){ .top-in{gap:6px;padding-inline:12px} .top-acts{gap:6px} .top-acts .btn.sm{padding:8px 10px} .brand .logo{height:30px} }
+@media (hover:none){ .btn:hover,.mrow:hover,.fchip:hover{filter:none;transform:none} }
 </style>
 
 <header class="top"><div class="top-in">
@@ -1448,7 +1494,7 @@ function viewBarn(){
   const counts = s => arr("mares").filter(m => s==="all" || m.status===s).length;
   const seg = `<div class="seg bseg"><button data-bseg="mares" aria-pressed="${ui.barnSeg!=="foals"}">Mare roster ${arr("mares").length}</button><button data-bseg="foals" aria-pressed="${ui.barnSeg==="foals"}">Foals ${arr("foals").length}</button><button data-nav="stallions">My stallions</button></div>`;
   if (ui.barnSeg === "foals") return `${pageBar("Foals", "Horses", canWrite && arr("mares").length ? `<button class="btn sm primary" data-cact="add-foal">+ Add foal</button>` : "")}${seg}${viewFoals()}`;
-  return `${pageBar("Mare roster", "Horses", canWrite ? `<label class="btn sm" title="Take a photo of a horse and open her record">Find by photo<input type="file" accept="image/*" capture="environment" data-find-photo hidden></label><label class="btn sm">Import cards<input type="file" accept="image/*,application/pdf,.csv,text/csv" data-card-up="" multiple hidden></label><button class="btn sm primary" data-act="add-mare">+ Add mare</button>` : "")}${seg}
+  return `${pageBar("Mare roster", "Horses", canWrite ? `<label class="btn sm" title="Take a photo of a horse and open her record">Find by photo<input type="file" accept="image/*" data-find-photo hidden></label><label class="btn sm">Import cards<input type="file" accept="image/*,application/pdf,.csv,text/csv" data-card-up="" multiple hidden></label><button class="btn sm primary" data-act="add-mare">+ Add mare</button>` : "")}${seg}
   <div class="sec">${seasonFold()}</div>
   <div class="sec">
     <input class="search" id="barnQ" type="search" placeholder="Search mares, breeds or stallions" value="${esc(ui.barnQ)}">
@@ -1555,9 +1601,17 @@ function viewTeam(){
 }
 
 // ---------- sheets ----------
+// Touch devices: track the on-screen keyboard so sheets sit above it, and keep the field being typed in on screen
+const COARSE = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
+(() => { const vv = window.visualViewport; if (!vv) return; const root = document.documentElement;
+  const sync = () => { const zoomed = vv.scale > 1.01, kb = (!COARSE || zoomed) ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    if (zoomed) root.style.removeProperty("--vvh"); else root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--kb", kb + "px"); };
+  vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); sync(); })();
+document.addEventListener("focusin", ev => { const el = ev.target; if (!COARSE || !el.closest || !el.closest(".sheet") || !el.matches("input,select,textarea")) return;
+  setTimeout(() => { try { el.scrollIntoView({block:"center", behavior:"smooth"}); } catch(_){} }, 320); });
 function sheet(html, mount, cls){
   $("#layer").innerHTML = `<div class="scrim" data-close></div><div class="sheet ${cls||""}" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
-  const first = $("#layer .sheet input, #layer .sheet select"); if (first) setTimeout(()=>first.focus({preventScroll:true}), 50);
+  const first = $("#layer .sheet input, #layer .sheet select"); if (first && !COARSE) setTimeout(()=>first.focus({preventScroll:true}), 50);
   mount && mount($("#layer .sheet"));
 }
 const close = () => { $("#layer").innerHTML = ""; };
@@ -1675,11 +1729,12 @@ function taskForm(tid, target, due){
       const seen = new Map(); if (me.id) seen.set(me.id, {id:me.id, name:pname(me.id), avatarUrl:pav(me.id)});
       if (assignee && !seen.has(assignee)) seen.set(assignee, {id:assignee, name:pname(assignee), avatarUrl:pav(assignee)});
       (list||[]).forEach(p => seen.set(p.id, p));
-      pk.innerHTML = `<button type="button" data-who="" aria-pressed="${!assignee}">Unassigned</button>` + [...seen.values()].map(p=>`<button type="button" data-who="${esc(p.id)}" aria-pressed="${assignee===p.id}"><img class="av" src="${esc(p.avatarUrl)}" alt=""><span>${esc(p.name||"Team member")}${p.id===me.id?" (you)":""}</span></button>`).join("");
+      pk.innerHTML = `<button type="button" data-who="" aria-pressed="${!assignee}">Unassigned</button>` + [...seen.values()].map(p=>`<button type="button" data-who="${esc(p.id)}" aria-pressed="${assignee===p.id}">${p.avatarUrl ? `<img class="av" src="${esc(p.avatarUrl)}" alt="">` : ""}<span>${esc(p.name||"Team member")}${p.id===me.id?" (you)":""}</span></button>`).join("");
     };
     if (pk){
-      draw([]); user.search("").then(draw);
-      inp.addEventListener("input", () => user.search(inp.value).then(r => { r.forEach(p=>profiles[p.id]=p); draw(r); }));
+      const find = q => (user && typeof user.search === "function" ? Promise.resolve(user.search(q)) : Promise.resolve([])).catch(() => []);
+      draw([]); find("").then(draw);
+      inp.addEventListener("input", () => find(inp.value).then(r => { r.forEach(p => { profiles[p.id] = {...(profiles[p.id] || {}), ...p}; }); draw(r); }));
       pk.addEventListener("click", e => { const b = e.target.closest("[data-who]"); if (!b) return; assignee = b.dataset.who || null; pk.querySelectorAll("[data-who]").forEach(x=>x.setAttribute("aria-pressed", String((x.dataset.who||null)===assignee))); });
     }
     root.querySelector("#tf").addEventListener("submit", async e => {
@@ -4382,7 +4437,10 @@ async function loadMembers(){
   canWrite = !mine || (mine.role !== "Viewer" && mine.role !== "Pending");
   profiles = Object.fromEntries(barnMembers.map(x => [x.user_id, {name:x.display_name || x.email || "Team member"}]));
 }
-const cloudUser = { async profiles(){ return profiles; } };
+const cloudUser = { async profiles(){ return profiles; },
+  async search(q){ const n = String(q || "").trim().toLowerCase();
+    return barnMembers.filter(x => x.role !== "Pending" && (!n || `${x.display_name || ""} ${x.email || ""} ${x.role || ""}`.toLowerCase().includes(n)))
+      .map(x => ({id:x.user_id, name:x.display_name || x.email || "Team member", avatarUrl:""})); } };
 const cloudAssets = {
   async upload(blob, opt){
     if (blob.size > 20 * 1024 * 1024) throw {code:"too_large"};
@@ -4536,7 +4594,7 @@ function codeForm(email, type, onVerified, resend){
       <button class="btn primary block" type="submit">Continue</button><p class="hint" id="otpMsg" role="alert" style="margin:0;color:var(--warn)"></p>
       <button class="btn link" type="button" data-otp-resend>Send a new code</button><button class="btn link" type="button" data-auth="login">Back to log in</button></form>`,
   root => {
-    const f = root.querySelector("#otpF"), msg = root.querySelector("#otpMsg"), inp = root.querySelector("#otp-code"); if (inp) setTimeout(() => inp.focus(), 50);
+    const f = root.querySelector("#otpF"), msg = root.querySelector("#otpMsg"), inp = root.querySelector("#otp-code"); if (inp && !COARSE) setTimeout(() => inp.focus(), 50);
     f.addEventListener("submit", async ev => { ev.preventDefault(); const code = (val(f, "code") || "").replace(/\D/g, ""); if (code.length !== 6){ msg.textContent = "Enter the 6 digits from the email."; return; }
       const btn = f.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = "Checking…";
       const {data, error} = await sb.auth.verifyOtp({email, token:code, type});

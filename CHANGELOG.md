@@ -1,5 +1,15 @@
 # Changelog
 
+## v18.1 — 2026-12-21 · Mobile pass
+
+- Fix: **Add task / event did not save** in the live app. Opening the form hit a script error (`user.search is not a function`) before Save was wired up, so the entry was lost and the page reloaded. The "Assign to" picker now lists the barn's own team.
+- Typing no longer zooms the page on iPhone: every input, select and text box is 16px on touch screens.
+- Every button, tab, chip, checkbox and calendar control is at least 44px tall on touch screens (was 20–36px in many places).
+- Forms open without throwing the keyboard up, sit above the keyboard, keep the field being typed in on screen, and the page behind no longer scrolls.
+- Fixed sideways overflow on small phones: Integrations (320px), the Management cards header (360px and below), and the Log in / Menu buttons (320px).
+- "Charge to" checkboxes in Log a cost no longer squeeze horse names to one word per line.
+- Find by photo offers the camera or the photo library.
+
 ## v18 — 2026-12-21
 
 - Password reset and sign-up confirmation now use a 6-digit code typed into the app (the email link still works too). Codes can't be burned by mail scanners (Yahoo, Outlook, AOL), which was eating single-use links.
