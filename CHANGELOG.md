@@ -1,5 +1,10 @@
 # Changelog
 
+## v18 — 2026-12-21
+
+- Password reset and sign-up confirmation now use a 6-digit code typed into the app (the email link still works too). Codes can't be burned by mail scanners (Yahoo, Outlook, AOL), which was eating single-use links.
+- Log in with an unconfirmed email now offers "Enter the code from the email" and resend.
+
 ## v17.2 — 2026-12-20
 
 - Fix: password-reset and sign-in links now work from any device or mail app (auth switched from PKCE to implicit flow). Expired links show a clear message instead of a blank login.
